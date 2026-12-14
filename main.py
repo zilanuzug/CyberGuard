@@ -3,7 +3,10 @@
 
 # Menüdeki modüllerin listesi. Her kişi buraya kendi modülünü ekleyecek.
 # Örnek: SteganografiModulu(),
-moduller = [
+
+from moduller.ses_steganografi.modul import SesSteganografiModulu
+
+moduller = [ SesSteganografiModulu(),
 ]
 
 
