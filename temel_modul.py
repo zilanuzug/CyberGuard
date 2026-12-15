@@ -11,3 +11,4 @@ class TemelModul(ABC):
     def calistir(self):
         """Her modül bu fonksiyonu kendisi yazmak zorunda."""
         pass
+    

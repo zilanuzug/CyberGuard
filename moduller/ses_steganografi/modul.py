@@ -6,6 +6,9 @@ import os, base64
 from cryptography.hazmat.primitives import hashes
 from cryptography.hazmat.primitives.kdf.pbkdf2 import PBKDF2HMAC
 import getpass
+import matplotlib.pyplot as plt
+import tkinter as tk
+from tkinter import ttk, filedialog, messagebox
 
 BASLANGIC_FREKANS=17000
 FREKANSLAR_ARASI_ARALIK=500
@@ -125,8 +128,12 @@ class SesKodlayici:
 
 class SteganografiServisi:
     def kaynak_dogrula(self, yol):
+        uzanti=os.path.splitext(yol)[1].lower()
+        if uzanti !=".wav":
+            raise ValueError("Kaynak dosya .wav uzantılı olmalı")
         if not os.path.isfile(yol):
             raise ValueError("Kaynak dosya bulunamadı")
+        
         
     def hedef_dogrula(self, kaynak, hedef):
         hedef_klasor=os.path.dirname(hedef)
@@ -142,6 +149,14 @@ class SteganografiServisi:
     def parola_dogrula(self, parola):
         if parola == "":
             raise ValueError("Parola boş olamaz")
+    def mesaj_var_mi(self, yol):
+        try:
+            wav = WavDosyasi(yol)
+            sol = wav.tablo()[:, 0]
+            self.baslik_oku(sol, wav.hiz)
+            return True
+        except (ValueError, OSError, wave.Error):
+            return False
 
     def bant_gurultusu(self,sol,hiz,baslangic):
         guc=np.abs(np.fft.rfft(sol))
@@ -173,6 +188,22 @@ class SteganografiServisi:
         frekans=np.fft.rfftfreq(len(sinyal),1/hiz)
         spektrum[(alt<frekans) & (frekans<ust)]=0
         return np.fft.irfft(spektrum,len(sinyal))
+    
+    def baslik_oku(self, sol, hiz):
+        kodlayici = SesKodlayici(hiz)
+        adet = kodlayici.adet
+        if len(sol) < adet * 3:
+            raise ValueError("Dosya çok kısa, gizli mesaj yok")
+        aday = ord(kodlayici.bitleri_harfe_cevir(kodlayici.dilimden_bitleri_oku(sol[0:adet])))
+        if aday > len(ADAY_FREKANSLAR) - 1:
+            raise ValueError("Bu dosyada gizli mesaj bulunamadı")
+        mesaj_kodlayici = SesKodlayici(hiz, ADAY_FREKANSLAR[aday])
+        ust = ord(mesaj_kodlayici.bitleri_harfe_cevir(mesaj_kodlayici.dilimden_bitleri_oku(sol[adet:adet * 2])))
+        alt = ord(mesaj_kodlayici.bitleri_harfe_cevir(mesaj_kodlayici.dilimden_bitleri_oku(sol[adet * 2:adet * 3])))
+        uzunluk = ust * 256 + alt
+        if uzunluk < TUZ_UZUNLUGU or (uzunluk + 3) * adet > len(sol):
+            raise ValueError("Bu dosyada gizli mesaj bulunamadı")
+        return aday, uzunluk, mesaj_kodlayici
         
     def gizle(self, kaynak, hedef, metin, parola):
         sifreleme=Sifreleyici(parola)
@@ -201,21 +232,10 @@ class SteganografiServisi:
 
     def cikar(self,yol,parola):
         wav=WavDosyasi(yol)
-        kodlayici=SesKodlayici(wav.hiz)
-        adet=kodlayici.adet
         tablo=wav.tablo()
         sol=tablo[:,0]
-        if len(sol)<adet*3:
-            raise ValueError("Dosya çok kısa, gizli mesaj yok")
-        aday=ord(kodlayici.bitleri_harfe_cevir(kodlayici.dilimden_bitleri_oku(sol[0:adet])))
-        if aday>len(ADAY_FREKANSLAR)-1:
-            raise ValueError("Bu dosyada gizli mesaj bulunamadı")
-        mesaj_kodlayici=SesKodlayici(wav.hiz,ADAY_FREKANSLAR[aday])
-        ust=ord(mesaj_kodlayici.bitleri_harfe_cevir(mesaj_kodlayici.dilimden_bitleri_oku(sol[adet:adet*2])))
-        alt=ord(mesaj_kodlayici.bitleri_harfe_cevir(mesaj_kodlayici.dilimden_bitleri_oku(sol[adet*2:adet*3])))
-        uzunluk=ust * 256 + alt
-        if (uzunluk+3)*adet>len(sol):
-            raise ValueError("Bu dosyada gizli mesaj bulunamadı")
+        aday, uzunluk, mesaj_kodlayici = self.baslik_oku(sol, wav.hiz)
+        adet = mesaj_kodlayici.adet
         harfler=""
         for i in range(3,uzunluk+3):
             baslangic=i*adet
@@ -229,10 +249,196 @@ class SteganografiServisi:
 class SesSteganografiModulu(TemelModul):
     ad="Ses Steganografisi"
     sorumlu="Lavin"
+    
+    def _ciz(self, eksen, yol, baslik):
+        wav = WavDosyasi(yol)
+        sol = wav.tablo()[:, 0]
+        eksen.specgram(sol, Fs=wav.hiz, NFFT=1024)
+        eksen.set_title(baslik)
+        eksen.set_ylim(14000, wav.hiz / 2)
+        eksen.set_ylabel("Frekans (Hz)")
+
+    def spektrogram_goster(self, orijinal_yol, gizli_yol):
+        servis = SteganografiServisi()
+        wav = WavDosyasi(gizli_yol)
+        sol = wav.tablo()[:, 0]
+        aday, uzunluk, mesaj_kodlayici = servis.baslik_oku(sol, wav.hiz)
+        bitis = (uzunluk + 3) * DILIM_SURESI
+        sekil, eksenler = plt.subplots(2, 1, sharex=True)
+        self._ciz(eksenler[0], orijinal_yol, "Orijinal")
+        self._ciz(eksenler[1], gizli_yol, f"Gizlenmiş (bant: {mesaj_kodlayici.baslangic} Hz)")
+        eksenler[0].set_xlim(0, bitis + 0.5)
+        eksenler[1].set_xlabel("Zaman (s)")
+        plt.tight_layout()
+        plt.show()
+
+    def arayuz_olustur(self, ust):
+        style = ttk.Style(ust)
+        style.configure("Module.TFrame", background="#F4F7FB")
+        style.configure("Card.TFrame", background="#FFFFFF")
+        style.configure("ModuleTitle.TLabel", background="#FFFFFF", foreground="#111827",
+                        font=("Segoe UI", 16, "bold"))
+        style.configure("Field.TLabel", background="#FFFFFF", foreground="#475569",
+                        font=("Segoe UI", 10, "bold"))
+        style.configure("Status.TLabel", background="#FFFFFF", foreground="#64748B",
+                        font=("Segoe UI", 10))
+
+        kart = tk.Frame(ust, bg="#FFFFFF", highlightbackground="#E5E7EB",
+                        highlightthickness=1)
+        kart.pack(fill="both", expand=True)
+
+        ttk.Label(kart, text="Ses Steganografisi", style="ModuleTitle.TLabel").pack(
+            anchor="w", padx=24, pady=(18, 4)
+        )
+        ttk.Label(
+            kart,
+            text="WAV dosyalarının içine şifreli mesaj gizleyin veya gizli mesajı çıkarın.",
+            style="Status.TLabel",
+        ).pack(anchor="w", padx=24)
+
+        sekmeler = ttk.Notebook(kart)
+        sekmeler.pack(fill="both", expand=True, padx=24, pady=(16, 24))
+
+        gizle = ttk.Frame(sekmeler)
+        cikar = ttk.Frame(sekmeler)
+        analiz = ttk.Frame(sekmeler)
+        sekmeler.add(gizle, text="  Mesaj Gizle  ")
+        sekmeler.add(cikar, text="  Mesaj Çıkar  ")
+        sekmeler.add(analiz, text="  Spektrogram  ")
+
+        def dosya_sec(entry, kaydet=False):
+            if kaydet:
+                yol = filedialog.asksaveasfilename(
+                    defaultextension=".wav",
+                    filetypes=[("WAV dosyaları", "*.wav")],
+                    title="Hedef dosyayı kaydet",
+                )
+            else:
+                yol = filedialog.askopenfilename(
+                    filetypes=[("WAV dosyaları", "*.wav")],
+                    title="WAV dosyası seç",
+                )
+            if yol:
+                entry.delete(0, tk.END)
+                entry.insert(0, yol)
+
+        def alan(container, label, width=68, show=None):
+            ttk.Label(container, text=label, style="Field.TLabel").pack(
+                anchor="w", pady=(10, 5)
+            )
+            satir = ttk.Frame(container)
+            satir.pack(fill="x")
+            entry = ttk.Entry(satir, width=width, show=show)
+            entry.pack(side="left", fill="x", expand=True)
+            return entry
+
+        kaynak = alan(gizle, "Kaynak WAV dosyası")
+        ttk.Button(gizle, text="Dosya Seç",
+                   command=lambda: dosya_sec(kaynak)).pack(anchor="e", pady=(6, 0))
+        hedef = alan(gizle, "Çıktı dosyası")
+        ttk.Button(gizle, text="Konumu Seç",
+                   command=lambda: dosya_sec(hedef, kaydet=True)).pack(anchor="e", pady=(6, 0))
+
+        ttk.Label(gizle, text="Gizlenecek mesaj", style="Field.TLabel").pack(
+            anchor="w", pady=(10, 5)
+        )
+        mesaj = tk.Text(gizle, height=5, font=("Segoe UI", 10),
+                        padx=10, pady=8, relief="solid", borderwidth=1)
+        mesaj.pack(fill="x")
+        parola_gizle = alan(gizle, "Parola", show="•")
+
+        durum_gizle = ttk.Label(gizle, text="", style="Status.TLabel")
+        durum_gizle.pack(anchor="w", pady=(10, 0))
+
+        def gizle_tikla():
+            try:
+                servis = SteganografiServisi()
+                kaynak_yol = kaynak.get().strip()
+                hedef_yol = hedef.get().strip()
+                metin = mesaj.get("1.0", tk.END).strip()
+                parola = parola_gizle.get()
+                servis.kaynak_dogrula(kaynak_yol)
+                servis.hedef_dogrula(kaynak_yol, hedef_yol)
+                servis.parola_dogrula(parola)
+                if metin == "":
+                    raise ValueError("Mesaj boş olamaz")
+                if servis.mesaj_var_mi(kaynak_yol):
+                    onay = messagebox.askyesno(
+                        "Mevcut Gizli Mesaj",
+                        "Bu dosyada zaten gizli bir mesaj olabilir. Üzerine yazmak istiyor musunuz?",
+                    )
+                    if not onay:
+                        durum_gizle.configure(text="İşlem iptal edildi")
+                        return
+                servis.gizle(kaynak_yol, hedef_yol, metin, parola)
+                durum_gizle.configure(text="Mesaj başarıyla gizlendi.")
+            except (FileNotFoundError, OSError, wave.Error, ValueError) as hata:
+                durum_gizle.configure(text=f"Hata: {hata}")
+
+        ttk.Button(gizle, text="Mesajı Gizle",
+                   command=gizle_tikla).pack(anchor="e", pady=(14, 0), ipadx=12, ipady=4)
+
+        kaynak_cikar = alan(cikar, "Gizli mesaj içeren WAV dosyası")
+        ttk.Button(cikar, text="Dosya Seç",
+                   command=lambda: dosya_sec(kaynak_cikar)).pack(anchor="e", pady=(6, 0))
+        parola_cikar = alan(cikar, "Parola", show="•")
+        durum_cikar = ttk.Label(cikar, text="", style="Status.TLabel")
+        durum_cikar.pack(anchor="w", pady=(14, 0))
+
+        ttk.Label(cikar, text="Çıkarılan mesaj", style="Field.TLabel").pack(
+            anchor="w", pady=(18, 5)
+        )
+        sonuc = tk.Text(cikar, height=9, font=("Segoe UI", 11),
+                        padx=10, pady=8, relief="solid", borderwidth=1)
+        sonuc.pack(fill="x")
+
+        def cikar_tikla():
+            try:
+                servis = SteganografiServisi()
+                yol = kaynak_cikar.get().strip()
+                parola = parola_cikar.get()
+                servis.kaynak_dogrula(yol)
+                servis.parola_dogrula(parola)
+                bulunan = servis.cikar(yol, parola)
+                sonuc.delete("1.0", tk.END)
+                if bulunan is None:
+                    durum_cikar.configure(text="Hata: parola yanlış veya dosyada geçerli mesaj bulunamadı.")
+                else:
+                    sonuc.insert("1.0", bulunan)
+                    durum_cikar.configure(text="Mesaj başarıyla çıkarıldı.")
+            except (FileNotFoundError, OSError, wave.Error, ValueError) as hata:
+                durum_cikar.configure(text=f"Hata: {hata}")
+
+        ttk.Button(cikar, text="Mesajı Çıkar",
+                   command=cikar_tikla).pack(anchor="e", pady=(14, 0), ipadx=12, ipady=4)
+
+        orijinal = alan(analiz, "Orijinal WAV dosyası")
+        ttk.Button(analiz, text="Dosya Seç",
+                   command=lambda: dosya_sec(orijinal)).pack(anchor="e", pady=(6, 0))
+        gizli = alan(analiz, "Gizli mesaj içeren WAV dosyası")
+        ttk.Button(analiz, text="Dosya Seç",
+                   command=lambda: dosya_sec(gizli)).pack(anchor="e", pady=(6, 0))
+        durum_analiz = ttk.Label(analiz, text="", style="Status.TLabel")
+        durum_analiz.pack(anchor="w", pady=(14, 0))
+
+        def analiz_tikla():
+            try:
+                servis = SteganografiServisi()
+                orijinal_yol = orijinal.get().strip()
+                gizli_yol = gizli.get().strip()
+                servis.kaynak_dogrula(orijinal_yol)
+                servis.kaynak_dogrula(gizli_yol)
+                self.spektrogram_goster(orijinal_yol, gizli_yol)
+                durum_analiz.configure(text="Spektrogram penceresi açıldı.")
+            except (FileNotFoundError, OSError, wave.Error, ValueError) as hata:
+                durum_analiz.configure(text=f"Hata: {hata}")
+
+        ttk.Button(analiz, text="Spektrogram Göster",
+                   command=analiz_tikla).pack(anchor="e", pady=(14, 0), ipadx=12, ipady=4)
 
     def calistir(self):
         servis=SteganografiServisi()
-        print("1)Mesaj gizle\n2)Mesaj çıkar")
+        print("1)Mesaj gizle\n2)Mesaj çıkar\n3)Spektrogram göster")
         secim=input("Lütfen seçiminizi girin: ")
         if secim=="1":
             kaynak=input("Dosya yolunu/adını uzantısıyla birlikte girin: ")
@@ -247,6 +453,11 @@ class SesSteganografiModulu(TemelModul):
             except ValueError as hata:
                 print(hata)
                 return
+            if servis.mesaj_var_mi(kaynak):
+                cevap=input("Bu dosyada zaten gizli bir mesaj var. Üzerine yazılsın mı? (e/h): ")
+                if cevap.lower()!="e":
+                    print("İşlem iptal edildi")
+                    return     
             metin=input("mesajınızı girin: ")
             parola=getpass.getpass("Parolanızı girin: ")
             try:
@@ -298,8 +509,24 @@ class SesSteganografiModulu(TemelModul):
                 print(hata)
                 return
             if sonuc is None:
-                print("Parola yanlış veya dosyada mesaj yok.")
+                print("Parola yanlış.")
             else:
                 print(sonuc)
+        elif secim=="3":
+            orijinal=input("Orijinal dosyanın yolunu girin: ")
+            gizli=input("Mesaj gizlenmiş dosyanın yolunu girin: ")
+            try:
+                servis.kaynak_dogrula(orijinal)
+                servis.kaynak_dogrula(gizli)
+                self.spektrogram_goster(orijinal, gizli)
+            except FileNotFoundError:
+                print("Dosya bulunamadı")
+            except wave.Error:
+                print("Bu dosya geçerli bir WAV dosyası değil")
+            except (OSError, ValueError) as hata:
+                print(hata)
+            except ValueError as hata:
+                print(hata)
         else:
             print("geçersiz seçim")
+        
