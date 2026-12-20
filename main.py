@@ -3,7 +3,11 @@
 
 # Menüdeki modüllerin listesi. Her kişi buraya kendi modülünü ekleyecek.
 # Örnek: SteganografiModulu(),
+
+from moduller.dosya_butunlugu.modul import DosyaButunluguModulu
+
 moduller = [
+    DosyaButunluguModulu(),
 ]
 
 
