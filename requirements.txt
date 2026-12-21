@@ -3,3 +3,4 @@ numpy
 cryptography
 matplotlib
 pytest
+customtkinter
