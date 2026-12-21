@@ -87,6 +87,10 @@ class DosyaButunluguModulu(TemelModul):
         return bulgular
 
     def kontrol_et(self, klasor):
+        if not self.BASELINE_YOLU.exists():
+            print("Önce baseline oluşturmalısınız (seçenek 1).")
+            return
+
         with open(self.BASELINE_YOLU, encoding="utf-8") as f:
             baseline = json.load(f)
 
@@ -101,8 +105,14 @@ class DosyaButunluguModulu(TemelModul):
         for b in bulgular:
             print(f"[{b.seviye.value}] {b.baslik}: {b.dosya}")
 
+        
+
     def calistir(self):
         klasor = input("Kontrol edilecek klasör: ")
+        if not Path(klasor).is_dir():
+            print("Böyle bir klasör yok, yolu kontrol edin.")
+            return
+
         print("1) Baseline oluştur")
         print("2) Kontrol et")
         secim = input("Seçim: ")
