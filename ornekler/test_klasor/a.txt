@@ -1,0 +1,1 @@
+Bilgi güvenliği gizlilik, bütünlük ve erişilebilirlik olmak üzere üç temel ilkeye dayanır. Gizlilik, verilere yalnızca yetkili kişilerin erişebilmesini sağlar. Bütünlük, verilerin izinsiz değiştirilmediğini garanti eder. Erişilebilirlik ise yetkili kullanıcıların ihtiyaç duydukları anda verilere ulaşabilmesidir.

@@ -1,0 +1,1 @@
+Kriptografik özet (hash) fonksiyonları, herhangi bir uzunluktaki veriden sabit uzunlukta bir değer üretir. Dosyada tek bir karakter bile değişse ortaya bambaşka bir özet çıkar. Bu özellik sayesinde SHA-256 gibi algoritmalar dosyaların değiştirilip değiştirilmediğini anlamak için yaygın olarak kullanılır.

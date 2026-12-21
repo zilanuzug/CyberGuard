@@ -1,0 +1,1 @@
+Kimlik avı (phishing) saldırılarında saldırganlar kendilerini güvenilir bir kurum gibi gösterip kullanıcıların şifre ve kart bilgilerini ele geçirmeye çalışır. Bağlantıların adresini kontrol etmek, beklenmedik e-postalardaki ekleri açmamak ve iki aşamalı doğrulama kullanmak bu saldırılara karşı alınabilecek temel önlemlerdir.

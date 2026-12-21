@@ -3,3 +3,6 @@ __pycache__/
 cikti/
 loglar/*.log
 .vs/
+moduller/dosya_butunlugu/gizli.key
+moduller/dosya_butunlugu/baseline.json
+.pytest_cache/
