@@ -1,2 +1,0 @@
-Bilgi güvenliğinin üç temel ilkesi gizlilik, bütünlük ve erişilebilirliktir.
-Steganografi ise mesajın varlığını gizlemeyi amaçlar.

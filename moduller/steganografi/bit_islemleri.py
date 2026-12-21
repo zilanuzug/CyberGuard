@@ -25,4 +25,4 @@ def bitleri_mesaja_cevir(bitler):
     konum = baytlar.find(isaret)
     if konum == -1:
         return None
-    return baytlar[:konum].decode("utf-8")
+    return baytlar[:konum].decode("utf-8") 

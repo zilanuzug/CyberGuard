@@ -1,6 +1,7 @@
 from temel_modul import TemelModul
 from moduller.steganografi.resim_gizleyici import ResimGizleyici
 from moduller.steganografi.metin_gizleyici import MetinGizleyici
+from moduller.steganografi.sifreleme import sifrele, coz
 
 
 class SteganografiModulu(TemelModul):
@@ -40,8 +41,11 @@ class SteganografiModulu(TemelModul):
     def _gizle(self, gizleyici):
         dosya = input("Kapak dosyasının yolu: ")
         mesaj = input("Gizlenecek mesaj: ")
+        parola = input("Parola (şifresiz için boş bırak): ")
         cikti = input("Yeni dosyanın adı: ")
         try:
+            if parola != "":
+                mesaj = sifrele(mesaj, parola)
             sonuc = gizleyici.gizle(dosya, mesaj, cikti)
             print("[+] Mesaj gizlendi:", sonuc)
         except FileNotFoundError:
@@ -64,6 +68,13 @@ class SteganografiModulu(TemelModul):
 
         if mesaj is None:
             print("[i] Bu dosyada gizli mesaj bulunamadı.")
-        else:
-            print("[+] Gizli mesaj:", mesaj)
-            
+            return
+
+        parola = input("Parola (şifresiz ise boş bırak): ")
+        if parola != "":
+            try:
+                mesaj = coz(mesaj, parola)
+            except ValueError as hata:
+                print("[!]", hata)
+                return
+        print("[+] Gizli mesaj:", mesaj)

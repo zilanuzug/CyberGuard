@@ -46,3 +46,4 @@ class MetinGizleyici(Gizleyici):
 
         return bitleri_mesaja_cevir(bitler)
     
+    
