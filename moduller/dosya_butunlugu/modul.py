@@ -8,6 +8,7 @@ from enum import Enum
 from pathlib import Path
 
 from temel_modul import TemelModul
+from moduller.dosya_butunlugu.kurtarma import manifest_olustur, eslik_olustur, kurtar
 
 
 class Severity(Enum):
@@ -107,18 +108,56 @@ class DosyaButunluguModulu(TemelModul):
 
         
 
+    def kurtarma_demosu(self):
+        yol = Path(input("Kurtarma denenecek dosya: "))
+        if not yol.is_file():
+            print("Böyle bir dosya yok, yolu kontrol edin.")
+            return
+
+        veri = yol.read_bytes()
+        manifest = manifest_olustur(veri, imzala=self.imza_hesapla)
+        eslik = eslik_olustur(veri)
+
+        oran = int(input("Dosyanın yüzde kaçı ulaşsın? (örn. 80): "))
+        gelen = veri[: len(veri) * oran // 100]
+        print(f"Gönderim yarıda kesildi: {len(gelen)} / {len(veri)} bayt ulaştı.")
+
+        sonuc = kurtar(gelen, manifest, imza_kontrol=self.imza_hesapla)
+        bayraklar = "".join(str(b) for b in sonuc["son_bayraklar"])
+        print("Bayrak bitleri:", bayraklar)
+        print(f"Eşliksiz kurtarılan: %{sonuc['saglam_oran'] * 100:.0f}")
+
+        sonuc = kurtar(gelen, manifest, eslik=eslik, imza_kontrol=self.imza_hesapla)
+        print(f"Eşlik verisiyle kurtarılan: %{sonuc['saglam_oran'] * 100:.0f}")
+
+        cikti_yolu = yol.with_name("kurtarilan_" + yol.name)
+        cikti_yolu.write_bytes(sonuc["veri"])
+        print("Kurtarılan dosya kaydedildi:", cikti_yolu)
+        if sonuc["tamamen_duzeldi"]:
+            print("Dosya orijinaliyle birebir aynı, tamamen düzeldi!")
+        else:
+            print("Tekrar istenmesi gereken parçalar:", sonuc["eksik_parcalar"])
+
     def calistir(self):
+        print("1) Baseline oluştur")
+        print("2) Kontrol et")
+        print("3) Yarım kalan dosyayı kurtar (demo)")
+        secim = input("Seçim: ")
+
+        if secim == "3":
+            self.kurtarma_demosu()
+            return
+
+        if secim not in ("1", "2"):
+            print("Geçersiz seçim.")
+            return
+
         klasor = input("Kontrol edilecek klasör: ")
         if not Path(klasor).is_dir():
             print("Böyle bir klasör yok, yolu kontrol edin.")
             return
 
-        print("1) Baseline oluştur")
-        print("2) Kontrol et")
-        secim = input("Seçim: ")
         if secim == "1":
             self.baseline_olustur(klasor)
-        elif secim == "2":
-            self.kontrol_et(klasor)
         else:
-            print("Geçersiz seçim.")
+            self.kontrol_et(klasor)
